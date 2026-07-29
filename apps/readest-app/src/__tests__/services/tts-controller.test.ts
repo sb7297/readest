@@ -20,6 +20,12 @@ vi.mock('@/services/tts/EdgeTTSClient', () => ({
   }),
 }));
 
+vi.mock('@/services/tts/OpenAICompatibleTTSClient', () => ({
+  OpenAICompatibleTTSClient: vi.fn().mockImplementation(function (this: Record<string, unknown>) {
+    Object.assign(this, createMockTTSClient('openai-compatible-tts'));
+  }),
+}));
+
 vi.mock('@/services/tts/NativeTTSClient', () => ({
   NativeTTSClient: vi.fn().mockImplementation(function (this: Record<string, unknown>) {
     Object.assign(this, createMockTTSClient('native'));
@@ -363,6 +369,17 @@ describe('TTSController', () => {
       expect(TTSUtils.setPreferredVoice).toHaveBeenCalledWith('edge', 'en', 'edge-voice-1');
     });
 
+    test('switches to the buffered OpenAI-compatible client for its proof-of-concept voice', async () => {
+      controller.ttsOpenAICompatibleVoices = [
+        { id: 'poc-voice', name: 'POC Voice', lang: 'en-US' },
+      ];
+      controller.ttsNativeVoices = [{ id: 'native-v', name: 'Native', lang: 'en-US' }];
+      await controller.setVoice('poc-voice', 'en');
+
+      expect(controller.ttsClient).toBe(controller.ttsOpenAICompatibleClient);
+      expect(controller.ttsClient.name).toBe('openai-compatible-tts');
+    });
+
     test('switches to web client when voice not in edge or native', async () => {
       controller.ttsEdgeVoices = [{ id: 'edge-voice-1', name: 'Edge Voice', lang: 'en-US' }];
       await controller.setVoice('unknown-voice', 'en');
@@ -422,6 +439,7 @@ describe('TTSController', () => {
         { id: 'wg', name: 'Web', voices: [{ id: 'w1', name: 'W1', lang: 'en-US' }] },
       ];
       vi.mocked(controller.ttsEdgeClient.getVoices).mockResolvedValue(edgeVoices);
+      vi.mocked(controller.ttsOpenAICompatibleClient.getVoices).mockResolvedValue([]);
       vi.mocked(controller.ttsWebClient.getVoices).mockResolvedValue(webVoices);
 
       const result = await controller.getVoices('en');
